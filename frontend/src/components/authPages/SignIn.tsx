@@ -27,6 +27,7 @@ export default function SignInForm() {
         <Image 
           src="/images/Transport1.jpg"
           alt="agroflow login image"
+          sizes="50vw"
           fill
           priority
           className="object-cover"
@@ -78,7 +79,7 @@ export default function SignInForm() {
             </div>
           )}
 
-          {state?.success && (<p className="text-green-600 test-sm">Successfully login</p>)}
+          {state?.success && (<p className="text-green-600 text-sm">Successfully login</p>)}
 
           <form action={formAction} className="space-y-4">
             <div>
@@ -120,7 +121,7 @@ export default function SignInForm() {
 
           <p className="text-center text-sm text-zinc-600">
             Don&apos;t have an account?{' '}
-            <Link href="/signup" className="font-medium text-emerald-600 hover:text-emerald-500">
+            <Link href="/sign-up" className="font-medium text-emerald-600 hover:text-emerald-500">
               Create an account
             </Link>
           </p>

@@ -1,6 +1,7 @@
 "use server";
 import { cookies } from "next/headers"
 import { loginSchema, signUpSchema } from "../lib/validators/zodAuthValidator";
+import { redirect } from "next/navigation";
 
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080/api/v1/auth';
@@ -25,8 +26,19 @@ async function submitAuthRequest(endpoint: "/register" | "/authenticate",payload
                 error: formatBackendErrors(response.status,textResponse,fallbackError)
             };
         }
-        const data = JSON.parse(textResponse);
-        const token = data.token || data.accessToken;
+        let data: Record<string, unknown>;
+        try{
+            data = JSON.parse(textResponse);
+        }
+        catch{
+            console.error(`Invalid JSON from ${endpoint}:`,textResponse);
+            return{
+                success:false,
+                error:"Something went wrong on our end while processing your request.Please try again shortly."
+            }
+        }
+        const rawToken = data.token ?? data.accessToken;
+        const token = typeof rawToken === "string" && rawToken.trim().length > 0 ? rawToken : null;
 
         if(!token){
             console.error(`Token missing from ${endpoint} payload:`,data);
@@ -49,15 +61,31 @@ async function submitAuthRequest(endpoint: "/register" | "/authenticate",payload
             success: true,
             error: null
         }
-    }catch(err){
-        console.error(`Auth request error on ${endpoint}:`,err)
-        const isTimeout = err instanceof Error && err.name === "TimeoutError";
-        return{
-            success: false,
-            error: isTimeout ? "The request took too long. Please check your connection and try again.":"Our servers are temporarily unavailable. Please try again in a moment."
+    }catch (err: unknown) {
+        const errorObj = err as Error & { cause?: { code?: string } };
+        const isConnectionRefused =
+            errorObj.cause?.code === "ECONNREFUSED" ||
+            errorObj.message?.includes("ECONNREFUSED");
+        const isTimeout = errorObj.name === "TimeoutError";
+
+        if (isConnectionRefused) {
+            console.warn(`[Auth Service] Connection refused: Unable to reach backend at ${BACKEND_URL}`);
+        } else if (isTimeout) {
+            console.warn(`[Auth Service] Request timeout on ${endpoint}`);
+        } else {
+            console.error(`Auth request error on ${endpoint}:`, err);
         }
+
+        return {
+            success: false,
+            error: isTimeout
+                ? "The request took too long. Please check your connection and try again."
+                : isConnectionRefused
+                    ? "Our servers are temporarily offline for maintenance. Please try again shortly."
+                    : "Our servers are temporarily unavailable. Please try again in a moment.",
+        };
     }
-};
+}
 export  async function register(prevState: unknown ,formData: FormData){
     const rawData = {
         fullName:formData.get('fullName'),
@@ -98,6 +126,14 @@ export async function login(prevState: unknown, formData: FormData) {
         validatedData.data,
         "Sign in failed. Please check your details and try again."
     )
+}
+export async function logout(){
+    const cookieStore = await cookies();
+    cookieStore.delete({
+        name: "agroflow-token",
+        path: "/",
+    });
+    redirect("/sign-in");
 }
 
 function formatBackendErrors(status:number,rawText:string,fallback:string){
