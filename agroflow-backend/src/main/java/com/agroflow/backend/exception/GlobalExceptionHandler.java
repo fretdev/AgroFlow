@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -148,5 +149,17 @@ public class GlobalExceptionHandler {
               .path(request.getRequestURI())
               .build();
       return new ResponseEntity<>(error, HttpStatus.CONFLICT);
+   }
+
+   @ExceptionHandler(AuthenticationException.class)
+   public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex, HttpServletRequest request){
+      ErrorResponse error = ErrorResponse.builder()
+              .timestamp(LocalDateTime.now())
+              .status(HttpStatus.UNAUTHORIZED.value())
+              .error("Authentication failed")
+              .message("Invalid email or password")
+              .path(request.getRequestURI())
+              .build();
+      return new ResponseEntity<>(error,HttpStatus.UNAUTHORIZED);
    }
 }
